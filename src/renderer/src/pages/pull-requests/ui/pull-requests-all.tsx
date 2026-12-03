@@ -25,8 +25,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/sha
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Download, Link } from 'lucide-react'
 
-// pullRequests 는 이미 최신순으로 정렬돼 있어야 한다
-function pullRequestsToMarkdown(sorted: PullRequest[]): string {
+// pullRequests 는 이미 최신순으로 정렬돼 있어야 한다. 본문은 목록에 없어서 따로 받는다
+function pullRequestsToMarkdown(
+  sorted: PullRequest[],
+  bodies: Record<number, string | null>
+): string {
   const lines: string[] = [
     `# Pull Requests Export`,
     '',
@@ -57,10 +60,11 @@ function pullRequestsToMarkdown(sorted: PullRequest[]): string {
     lines.push(`| **URL** | ${pr.html_url} |`)
     lines.push('')
 
-    if (pr.body) {
+    const body = bodies[pr.id]
+    if (body) {
       lines.push(`### Description`)
       lines.push('')
-      lines.push(pr.body)
+      lines.push(body)
       lines.push('')
     }
 
@@ -77,9 +81,12 @@ export const PullRequestsAllPage = () => {
   const [repositoryFilter, setRepositoryFilter] = useState<string | null>(null)
   const { dateRange, activePreset, selectPreset, setCustomRange } = useDateRange()
 
-  const queries = usePullRequests(setting?.repositories ?? [], setting?.accessToken)
-
-  const queryStatus = useMemo(() => flattenQueryResults(queries), [queries])
+  // combine 결과는 쿼리 결과가 바뀔 때만 다시 계산돼, 필터를 바꿀 때 전체 PR 을 다시 펼치지 않는다
+  const queryStatus = usePullRequests(
+    setting?.repositories ?? [],
+    setting?.accessToken,
+    flattenQueryResults
+  )
   const { pullRequests: allPullRequests } = queryStatus
 
   const fromDate = dateRange.from.toLocaleDateString('sv-SE')
@@ -138,8 +145,11 @@ export const PullRequestsAllPage = () => {
 
   const handleExportMarkdown = useCallback(async () => {
     try {
+      const bodies = await window.api.getPullRequestBodies({
+        ids: sortedPullRequests.map((pr) => pr.id)
+      })
       await window.api.saveFile({
-        content: pullRequestsToMarkdown(sortedPullRequests),
+        content: pullRequestsToMarkdown(sortedPullRequests, bodies),
         defaultFileName: `pull-requests_${fromDate}_${toDate}.md`
       })
     } catch (err) {

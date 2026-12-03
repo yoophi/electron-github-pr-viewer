@@ -1,9 +1,17 @@
-import { useQueries, useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import type { PullRequest } from '../model/types'
 
-export function usePullRequests(repositories: string[], accessToken?: string) {
+type Results = UseQueryResult<PullRequest[]>[]
+
+/** combine 은 컴포넌트 밖에 정의한 함수를 넘겨야 결과가 캐시된다 */
+export function usePullRequests<T = Results>(
+  repositories: string[],
+  accessToken?: string,
+  combine?: (results: Results) => T
+): T {
   const queryClient = useQueryClient()
   return useQueries({
+    combine: combine as (results: Results) => T,
     queries: repositories.map((repository) => {
       const queryKey = ['pull-requests', repository]
       return {
@@ -19,7 +27,8 @@ export function usePullRequests(repositories: string[], accessToken?: string) {
             (await window.api.getPullRequests({ accessToken: accessToken!, repository })) ?? cached
           )
         },
-        // 캐시가 sqlite 에 있으니 페이지를 오가도 메모리에 남겨 IPC 재조회를 줄인다
+        // GitHub 한도(시간당 5,000회)를 아끼려고 10분 안에는 다시 동기화하지 않는다. 즉시 갱신은 새로고침 버튼으로
+        staleTime: 1000 * 60 * 10,
         gcTime: 1000 * 60 * 10,
         enabled: !!accessToken
       }

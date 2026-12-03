@@ -14,6 +14,7 @@ import { GetSettings } from './application/use-cases/get-settings'
 import { SaveSettings } from './application/use-cases/save-settings'
 import { GetRepositories } from './application/use-cases/get-repositories'
 import { GetPullRequests } from './application/use-cases/get-pull-requests'
+import { GetRateLimit } from './application/use-cases/get-rate-limit'
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -60,7 +61,8 @@ app.whenReady().then(() => {
     getSettings: new GetSettings(settingsRepo),
     saveSettings: new SaveSettings(settingsRepo),
     getRepositories: new GetRepositories(githubRepo),
-    getPullRequests: new GetPullRequests(githubRepo, prCache)
+    getPullRequests: new GetPullRequests(githubRepo, prCache),
+    getRateLimit: new GetRateLimit(githubRepo)
   })
 
   createWindow()

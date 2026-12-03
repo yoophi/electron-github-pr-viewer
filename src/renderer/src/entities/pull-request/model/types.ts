@@ -20,7 +20,6 @@ export type PullRequestBase = {
 export type PullRequest = {
   id: number
   title: string
-  body: string | null
   html_url: string
   state: 'open' | 'closed'
   created_at: string

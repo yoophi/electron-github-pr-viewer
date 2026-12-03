@@ -4,6 +4,7 @@ import type { GetSettings } from '../../application/use-cases/get-settings'
 import type { SaveSettings } from '../../application/use-cases/save-settings'
 import type { GetRepositories } from '../../application/use-cases/get-repositories'
 import type { GetPullRequests } from '../../application/use-cases/get-pull-requests'
+import type { GetRateLimit } from '../../application/use-cases/get-rate-limit'
 
 type IPCResponse<T> = {
   error: boolean
@@ -38,6 +39,7 @@ type UseCases = {
   saveSettings: SaveSettings
   getRepositories: GetRepositories
   getPullRequests: GetPullRequests
+  getRateLimit: GetRateLimit
 }
 
 export function registerIpcHandlers(useCases: UseCases): void {
@@ -58,11 +60,23 @@ export function registerIpcHandlers(useCases: UseCases): void {
     handleWith(() => useCases.getRepositories.execute(params), 'failed to get repositories', [])
   )
 
+  ipcMain.handle('get-rate-limit', () =>
+    handleWith(() => useCases.getRateLimit.execute(), 'failed to read rate limit', {})
+  )
+
   ipcMain.handle('get-cached-pull-requests', (_, params) =>
     handleWith(
       () => useCases.getPullRequests.cached(params.repository),
       'failed to read cached pull requests',
       []
+    )
+  )
+
+  ipcMain.handle('get-pull-request-bodies', (_, params) =>
+    handleWith(
+      () => useCases.getPullRequests.bodies(params.ids),
+      'failed to read pull request bodies',
+      {}
     )
   )
 

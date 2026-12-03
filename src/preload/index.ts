@@ -13,7 +13,9 @@ const api = {
   getSettings: () => invoke('get-settings'),
   writeSettings: (command) => invoke('write-settings', command),
   getRepositories: (command) => invoke('get-repositories', command),
+  getRateLimit: () => invoke('get-rate-limit'),
   getCachedPullRequests: (command) => invoke('get-cached-pull-requests', command),
+  getPullRequestBodies: (command) => invoke('get-pull-request-bodies', command),
   getPullRequests: (command) => invoke('get-pull-requests', command),
   saveFile: (args: { content: string; defaultFileName: string }) => invoke('save-file', args)
 }
