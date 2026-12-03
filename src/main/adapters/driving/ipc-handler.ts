@@ -1,4 +1,5 @@
-import { ipcMain } from 'electron'
+import { ipcMain, dialog, BrowserWindow } from 'electron'
+import { writeFile } from 'fs/promises'
 import type { GetSettings } from '../../application/use-cases/get-settings'
 import type { SaveSettings } from '../../application/use-cases/save-settings'
 import type { GetRepositories } from '../../application/use-cases/get-repositories'
@@ -18,7 +19,11 @@ function fail<T>(message: string, data: T): IPCResponse<T> {
   return { error: true, message, data }
 }
 
-async function handleWith<T>(fn: () => T | Promise<T>, label: string, fallback: T): Promise<IPCResponse<T>> {
+async function handleWith<T>(
+  fn: () => T | Promise<T>,
+  label: string,
+  fallback: T
+): Promise<IPCResponse<T>> {
   try {
     const data = await fn()
     return ok(data)
@@ -37,45 +42,48 @@ type UseCases = {
 
 export function registerIpcHandlers(useCases: UseCases): void {
   ipcMain.handle('get-settings', () =>
-    handleWith(
-      () => useCases.getSettings.execute(),
-      'failed to load settings',
-      { accessToken: '', org: '', repositories: [], members: [] }
-    )
+    handleWith(() => useCases.getSettings.execute(), 'failed to load settings', {
+      accessToken: '',
+      org: '',
+      repositories: [],
+      members: []
+    })
   )
 
   ipcMain.handle('write-settings', (_, data) =>
-    handleWith(
-      () => {
-        const domainData = {
-          accessToken: data.accessToken,
-          org: data.org || 'payhereinc',
-          repositories:
-            typeof data.repositories === 'string'
-              ? data.repositories.split(/\s+/).filter(Boolean)
-              : data.repositories
-        }
-        useCases.saveSettings.execute(domainData)
-        return undefined
-      },
-      'failed to save settings',
-      undefined
-    )
+    handleWith(() => useCases.saveSettings.execute(data), 'failed to save settings', undefined)
   )
 
   ipcMain.handle('get-repositories', (_, params) =>
+    handleWith(() => useCases.getRepositories.execute(params), 'failed to get repositories', [])
+  )
+
+  ipcMain.handle('get-cached-pull-requests', (_, params) =>
     handleWith(
-      () => useCases.getRepositories.execute(params),
-      'failed to get repositories',
+      () => useCases.getPullRequests.cached(params.repository),
+      'failed to read cached pull requests',
       []
     )
   )
 
   ipcMain.handle('get-pull-requests', (_, params) =>
+    handleWith(() => useCases.getPullRequests.execute(params), 'failed to get pull requests', [])
+  )
+
+  ipcMain.handle('save-file', (event, { content, defaultFileName }) =>
     handleWith(
-      () => useCases.getPullRequests.execute(params),
-      'failed to get pull requests',
-      []
+      async () => {
+        const win = BrowserWindow.fromWebContents(event.sender)
+        const result = await dialog.showSaveDialog(win!, {
+          defaultPath: defaultFileName,
+          filters: [{ name: 'Markdown', extensions: ['md'] }]
+        })
+        if (result.canceled || !result.filePath) return { canceled: true }
+        await writeFile(result.filePath, content, 'utf-8')
+        return { canceled: false, filePath: result.filePath }
+      },
+      'failed to save file',
+      { canceled: true }
     )
   )
 }

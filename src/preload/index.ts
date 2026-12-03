@@ -1,14 +1,21 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 
+// main 의 { error, message, data } 응답을 여기서 한 번만 풀고, 실패는 throw 한다.
+async function invoke(channel: string, args?: unknown): Promise<unknown> {
+  const result = await ipcRenderer.invoke(channel, args)
+  if (result.error) throw new Error(result.message)
+  return result.data
+}
+
 // Custom APIs for renderer
 const api = {
-  getSettings: (command) => ipcRenderer.invoke('get-settings', command),
-  writeSettings: (command) => ipcRenderer.invoke('write-settings', command),
-  getRepositories: (command) => ipcRenderer.invoke('get-repositories', command),
-  getPullRequests: (command) => {
-    return ipcRenderer.invoke('get-pull-requests', command)
-  }
+  getSettings: () => invoke('get-settings'),
+  writeSettings: (command) => invoke('write-settings', command),
+  getRepositories: (command) => invoke('get-repositories', command),
+  getCachedPullRequests: (command) => invoke('get-cached-pull-requests', command),
+  getPullRequests: (command) => invoke('get-pull-requests', command),
+  saveFile: (args: { content: string; defaultFileName: string }) => invoke('save-file', args)
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

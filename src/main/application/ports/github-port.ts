@@ -4,6 +4,6 @@ export interface GitHubPort {
     accessToken: string,
     owner: string,
     repo: string,
-    state?: string
+    sort: 'created' | 'updated'
   ): AsyncIterable<any[]>
 }

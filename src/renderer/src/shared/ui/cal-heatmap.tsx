@@ -25,6 +25,9 @@ export function Cal({ data, startDate, endDate }: CalProps) {
       }
 
       const cal = new CalHeatmap()
+      // 고정 [0..5] 면 저장소가 많을 때 전부 최진색이 된다 — PR 있는 날의 90 백분위를 상한으로(최소 5)
+      const values = data.map((d) => d.value).sort((x, y) => x - y)
+      const upper = Math.max(5, values[Math.floor((values.length - 1) * 0.9)] ?? 0)
 
       await cal.paint(
         {
@@ -42,7 +45,7 @@ export function Cal({ data, startDate, endDate }: CalProps) {
             color: {
               type: 'quantize',
               scheme: 'Greens',
-              domain: [0, 1, 2, 3, 4, 5]
+              domain: [0, upper]
             }
           },
           domain: {

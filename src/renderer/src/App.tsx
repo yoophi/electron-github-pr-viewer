@@ -1,5 +1,6 @@
 import { Root } from '@/app/router'
 import { Toaster } from '@/shared/ui/toaster'
+import { FetchingIndicator } from '@/widgets/fetching-indicator'
 import { QueryClientProvider } from '@/app/providers/query-client-provider'
 import { useSettingStore } from '@/entities/settings/api/useSettingStore'
 import { useEffect } from 'react'
@@ -18,6 +19,7 @@ function App(): JSX.Element {
       <QueryClientProvider>
         <Root />
         <Toaster />
+        <FetchingIndicator />
       </QueryClientProvider>
     </>
   )

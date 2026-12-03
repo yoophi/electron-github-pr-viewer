@@ -6,6 +6,7 @@ import icon from '../../resources/icon.png?asset'
 // Adapters
 import { FileSettingsRepository } from './adapters/driven/file-settings-repository'
 import { OctokitGitHubRepository } from './adapters/driven/github-repository'
+import { SqlitePullRequestCache } from './adapters/driven/sqlite-pull-request-cache'
 import { registerIpcHandlers } from './adapters/driving/ipc-handler'
 
 // Use Cases
@@ -53,12 +54,13 @@ app.whenReady().then(() => {
   // Composition Root: 의존성 조립
   const settingsRepo = new FileSettingsRepository()
   const githubRepo = new OctokitGitHubRepository()
+  const prCache = new SqlitePullRequestCache(join(app.getPath('userData'), 'cache.sqlite'))
 
   registerIpcHandlers({
     getSettings: new GetSettings(settingsRepo),
     saveSettings: new SaveSettings(settingsRepo),
     getRepositories: new GetRepositories(githubRepo),
-    getPullRequests: new GetPullRequests(githubRepo)
+    getPullRequests: new GetPullRequests(githubRepo, prCache)
   })
 
   createWindow()

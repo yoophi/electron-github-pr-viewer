@@ -1,4 +1,4 @@
-import { useSettingStore } from '@/entities/settings'
+import { GithubUserName, useSettingStore } from '@/entities/settings'
 import { usePullRequests } from '@/entities/pull-request'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/ui/alert'
 import { Badge } from '@/shared/ui/badge'
@@ -41,11 +41,14 @@ export const PullRequestsGroupByRepositoryPage = () => {
             <CardContent>
               <div className="space-y-2">
                 {pulls.map((pull) => (
-                  <div key={pull.id} className="flex items-center justify-between py-2 border-b last:border-b-0">
+                  <div
+                    key={pull.id}
+                    className="flex items-center justify-between py-2 border-b last:border-b-0"
+                  >
                     <div className="flex-1 min-w-0">
                       <div className="font-medium truncate">{pull.title}</div>
                       <div className="text-sm text-muted-foreground">
-                        {pull.base.ref} &middot; {pull.user.login}
+                        {pull.base.ref} &middot; <GithubUserName user={pull.user} />
                       </div>
                     </div>
                     <Badge variant={pull.state === 'open' ? 'default' : 'secondary'}>

@@ -25,7 +25,7 @@ export class OctokitGitHubRepository implements GitHubPort {
     accessToken: string,
     owner: string,
     repo: string,
-    state?: string
+    sort: 'created' | 'updated'
   ): AsyncIterable<any[]> {
     const { Octokit } = await import('octokit')
     const octokit = new Octokit({ auth: accessToken })
@@ -33,12 +33,10 @@ export class OctokitGitHubRepository implements GitHubPort {
       owner,
       repo,
       per_page: 100,
-      sort: 'created',
+      state: 'all',
+      sort,
       direction: 'desc',
       headers: { 'X-GitHub-Api-Version': API_VERSION }
-    }
-    if (state) {
-      options.state = state
     }
     const iterator = octokit.paginate.iterator(octokit.rest.pulls.list, options)
 

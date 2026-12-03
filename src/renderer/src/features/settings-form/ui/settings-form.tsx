@@ -15,11 +15,10 @@ import {
 import { Input } from '@/shared/ui/input'
 import { Textarea } from '@/shared/ui/textarea'
 import { useSettingStore, type Setting } from '@/entities/settings'
-import type { IPCResponse } from '@/shared/model'
 import { settingsFormSchema, type SettingsFormValues } from '../model/schema'
 
 export function SettingsForm({ defaultValues }: { defaultValues: Setting }): JSX.Element {
-  const { setSettings } = useSettingStore((state) => state)
+  const saveSettings = useSettingStore((state) => state.saveSettings)
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsFormSchema),
     defaultValues
@@ -27,20 +26,11 @@ export function SettingsForm({ defaultValues }: { defaultValues: Setting }): JSX
 
   async function onSubmit(data: SettingsFormValues): Promise<void> {
     try {
-      const resp = (await window.api.writeSettings(data)) as IPCResponse<void>
-      setSettings({
-        accessToken: data.accessToken,
-        org: data.org,
-        repositories: data.repositories.split(/\s+/).filter(Boolean),
-        members: []
-      })
+      const repositories = data.repositories.split(/\s+/).filter(Boolean)
+      await saveSettings({ accessToken: data.accessToken, org: data.org, repositories })
       toast({
-        title: resp.message,
-        description: (
-          <pre className="mt-2 w-[340px] rounded-md bg-slate-950 p-4">
-            <code className="text-white">{JSON.stringify(data, null, 2)}</code>
-          </pre>
-        )
+        title: '설정을 저장했습니다',
+        description: `${data.org} · 저장소 ${repositories.length}개`
       })
     } catch (err) {
       if (err instanceof Error) {

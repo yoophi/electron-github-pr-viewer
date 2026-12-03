@@ -1,5 +1,5 @@
 import { useSettingStore, type Setting } from '@/entities/settings'
-import { SettingsForm } from '@/features/settings-form'
+import { NameDisplayOption, SettingsForm } from '@/features/settings-form'
 import { Alert, AlertTitle, AlertDescription } from '@/shared/ui/alert'
 import { AlertCircle } from 'lucide-react'
 
@@ -26,6 +26,7 @@ export const SettingsPage = () => {
         </Alert>
       )}
       {formValues && <SettingsForm defaultValues={formValues} />}
+      {setting && <NameDisplayOption />}
     </div>
   )
 }

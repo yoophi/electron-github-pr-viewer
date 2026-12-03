@@ -1,21 +1,20 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
-import type { Setting } from '@/entities/setting'
-import type { IPCResponse } from '@/shared/model'
+import type { SettingData } from '@/entities/settings'
 
 declare global {
   interface Window {
     electron: ElectronAPI
     api: {
-      getSettings: () => Promise<IPCResponse<{ accessToken: string; org: string; repositories: string[] }>>
-      writeSettings: (data: Setting) => Promise<IPCResponse<void>>
-      getRepositories: (args: { accessToken: string; org: string }) => Promise<IPCResponse<any>>
-      getPullRequests: (args: {
-        accessToken: string
-        repository: string
-        params?: {
-          state?: 'all' | 'open' | 'closed'
-        }
-      }) => Promise<IPCResponse<any>>
+      getSettings: () => Promise<SettingData>
+      writeSettings: (data: SettingData) => Promise<void>
+      getRepositories: (args: { accessToken: string; org: string }) => Promise<any>
+      getCachedPullRequests: (args: { repository: string }) => Promise<any[]>
+      /** 바뀐 PR 이 없으면 null */
+      getPullRequests: (args: { accessToken: string; repository: string }) => Promise<any[] | null>
+      saveFile: (args: {
+        content: string
+        defaultFileName: string
+      }) => Promise<{ canceled: boolean; filePath?: string }>
     }
   }
 }

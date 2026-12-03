@@ -186,4 +186,12 @@ function useToast() {
   }
 }
 
-export { useToast, toast }
+function toastError(title: string, err: unknown) {
+  return toast({
+    variant: 'destructive',
+    title,
+    description: err instanceof Error ? err.message : String(err)
+  })
+}
+
+export { useToast, toast, toastError }

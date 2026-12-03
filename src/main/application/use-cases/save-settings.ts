@@ -6,11 +6,6 @@ export class SaveSettings {
 
   execute(data: Partial<SettingData>): void {
     const existing = this.settingsPort.load()
-    const merged: SettingData = {
-      ...existing,
-      ...data,
-      members: data.members ?? existing.members
-    }
-    this.settingsPort.save(merged)
+    this.settingsPort.save({ ...existing, ...data })
   }
 }
