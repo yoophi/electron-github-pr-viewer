@@ -1,5 +1,6 @@
-import { ipcMain, dialog, BrowserWindow } from 'electron'
-import { writeFile } from 'fs/promises'
+import { app, ipcMain, dialog, BrowserWindow } from 'electron'
+import { appendFile, mkdir, writeFile } from 'fs/promises'
+import { join } from 'path'
 import type { GetSettings } from '../../application/use-cases/get-settings'
 import type { SaveSettings } from '../../application/use-cases/save-settings'
 import type { GetRepositories } from '../../application/use-cases/get-repositories'
@@ -20,6 +21,24 @@ function fail<T>(message: string, data: T): IPCResponse<T> {
   return { error: true, message, data }
 }
 
+// 실패 이력을 JSON 한 줄씩 남긴다. GitHub 오류는 요청 URL(토큰 없음)로 저장소를 알 수 있다
+async function logFailure(label: string, err: any): Promise<void> {
+  const line = JSON.stringify({
+    at: new Date().toISOString(),
+    label,
+    status: err?.status,
+    url: err?.request?.url,
+    message: err instanceof Error ? err.message : String(err)
+  })
+  try {
+    const dir = app.getPath('logs')
+    await mkdir(dir, { recursive: true })
+    await appendFile(join(dir, 'api-errors.log'), line + '\n')
+  } catch {
+    // 기록 실패가 원래 응답을 막지 않게 한다
+  }
+}
+
 async function handleWith<T>(
   fn: () => T | Promise<T>,
   label: string,
@@ -30,6 +49,7 @@ async function handleWith<T>(
     return ok(data)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'unknown error'
+    await logFailure(label, err)
     return fail(`${label}: ${message}`, fallback)
   }
 }
