@@ -15,6 +15,7 @@ import { cn } from '@/shared/lib/utils'
 import { Cal } from '@/shared/ui/cal-heatmap'
 import { RepoHeatmap } from '@/shared/ui/repo-heatmap'
 import { Separator } from '@/shared/ui/separator'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { useCallback, useMemo, useState } from 'react'
 import type { PullRequest } from '@/entities/pull-request'
 import { toastError } from '@/shared/hooks/use-toast'
@@ -125,6 +126,12 @@ export const PullRequestsAllPage = () => {
   )
 
   const heatmapData = useMemo(() => aggregateByDate(filteredByRepo), [filteredByRepo])
+  // 상세보기의 작성자 목록은 사용자 필터와 상관없이 그 저장소의 모든 작성자를 보여준다
+  const repositoryUsers = useMemo(
+    () =>
+      aggregateUserStats(pullRequests.filter((pr) => pr.base.repo.full_name === repositoryFilter)),
+    [pullRequests, repositoryFilter]
+  )
   const sortedPullRequests = useMemo(
     () => [...filteredByRepo].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
     [filteredByRepo]
@@ -219,28 +226,34 @@ export const PullRequestsAllPage = () => {
 
       <PrContributionChart data={chartData} label="Pull Requests" />
 
-      <div>
-        {repositoryFilter && (
-          <>
-            <h3 className="mt-4 text-xl font-bold">{repositoryFilter}</h3>
-            <div>
-              <Button size="sm" onClick={() => setRepositoryFilter(null)}>
-                reset
+      <Sheet open={!!repositoryFilter} onOpenChange={(open) => !open && setRepositoryFilter(null)}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-3xl">
+          <SheetHeader>
+            <SheetTitle className="flex items-center gap-1">
+              {repositoryFilter}
+              <Button variant="ghost" size="sm" className="w-6 h-6 p-0" asChild>
+                <a href={`https://github.com/${repositoryFilter}`} target="_blank" rel="noreferrer">
+                  <Link size={12} />
+                </a>
               </Button>
-            </div>
-          </>
-        )}
-
-        {!userFilter && repositoryFilter && (
-          <ul>
-            {Object.keys(contributorsByUser).map((username) => (
-              <li key={username}>
-                {username}: {contributorsByUser[username]}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+            </SheetTitle>
+            <SheetDescription>
+              {fromDate} ~ {toDate} · PULL Requests: {filteredByRepo.length}
+              {userFilter && ` · @${userFilter}`}
+            </SheetDescription>
+          </SheetHeader>
+          <div className="my-4">
+            <Cal data={heatmapData} startDate={dateRange.from} endDate={dateRange.to} />
+          </div>
+          <PrUserFilter
+            users={repositoryUsers}
+            userIds={userIds}
+            activeUser={userFilter}
+            onSelectUser={setUserFilter}
+            onReset={() => setUserFilter(null)}
+          />
+        </SheetContent>
+      </Sheet>
 
       <Tabs defaultValue="repositories" className="w-full">
         <div className="flex items-center gap-2">
