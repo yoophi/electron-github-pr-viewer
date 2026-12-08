@@ -16,13 +16,12 @@ export function Cal({ data, startDate, endDate }: CalProps) {
   const calHeatmapRef = useRef<any>()
 
   useEffect(() => {
+    let cancelled = false
     ;(async () => {
       if (!calRef.current) {
         return
       }
-      if (calHeatmapRef.current) {
-        calRef.current.innerHTML = ''
-      }
+      calRef.current.innerHTML = ''
 
       const cal = new CalHeatmap()
       // 고정 [0..5] 면 저장소가 많을 때 전부 최진색이 된다 — PR 있는 날의 90 백분위를 상한으로(최소 5)
@@ -55,6 +54,11 @@ export function Cal({ data, startDate, endDate }: CalProps) {
         },
         []
       )
+      // 그리는 사이 언마운트·재실행됐으면 바로 정리한다
+      if (cancelled) {
+        cal.destroy()
+        return
+      }
       calHeatmapRef.current = cal
 
       const chElements = calRef.current.querySelectorAll('svg.ch-container')
@@ -64,6 +68,12 @@ export function Cal({ data, startDate, endDate }: CalProps) {
         }
       })
     })()
+    // CalHeatmap 인스턴스는 직접 정리하지 않으면 남는다(히트맵을 자주 붙였다 떼면 메모리가 샌다)
+    return () => {
+      cancelled = true
+      calHeatmapRef.current?.destroy()
+      calHeatmapRef.current = undefined
+    }
   }, [data, startDate, endDate])
 
   return <div ref={calRef}></div>

@@ -16,6 +16,7 @@ const api = {
   getRateLimit: () => invoke('get-rate-limit'),
   getCachedPullRequests: (command) => invoke('get-cached-pull-requests', command),
   getPullRequestBodies: (command) => invoke('get-pull-request-bodies', command),
+  getReviewDecisions: (command) => invoke('get-review-decisions', command),
   getPullRequests: (command) => invoke('get-pull-requests', command),
   saveFile: (args: { content: string; defaultFileName: string }) => invoke('save-file', args)
 }

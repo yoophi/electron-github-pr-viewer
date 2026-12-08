@@ -17,6 +17,8 @@ import { RepoHeatmap } from '@/shared/ui/repo-heatmap'
 import { Separator } from '@/shared/ui/separator'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/shared/ui/sheet'
 import { useCallback, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import dayjs from 'dayjs'
 import type { PullRequest } from '@/entities/pull-request'
 import { toastError } from '@/shared/hooks/use-toast'
 
@@ -76,6 +78,103 @@ function pullRequestsToMarkdown(
   return lines.join('\n')
 }
 
+const PAGE_SIZE = 100
+
+const REVIEW_BADGE: Record<
+  string,
+  { label: string; variant: 'default' | 'destructive' | 'outline' }
+> = {
+  APPROVED: { label: 'approved', variant: 'default' },
+  CHANGES_REQUESTED: { label: 'changes requested', variant: 'destructive' },
+  REVIEW_REQUIRED: { label: 'review required', variant: 'outline' }
+}
+
+// 최신순 PR 을 100건씩 prev/next 로 넘겨 본다. 저장소·사용자가 바뀌면 key 로 첫 페이지부터 다시 시작한다
+function PullRequestPages({
+  pulls,
+  repository,
+  accessToken
+}: {
+  pulls: PullRequest[]
+  repository: string
+  accessToken: string
+}): JSX.Element {
+  const [page, setPage] = useState(0)
+  const pageCount = Math.max(1, Math.ceil(pulls.length / PAGE_SIZE))
+  const start = page * PAGE_SIZE
+  const visible = pulls.slice(start, start + PAGE_SIZE)
+  // 캐시한 목록에는 리뷰 결정이 없어서 보이는 페이지만 GitHub 에 묻는다(번호는 html_url 끝)
+  const numbers = visible.map((pull) => Number(pull.html_url.split('/').pop()))
+  const { data: reviews } = useQuery({
+    queryKey: ['review-decisions', repository, numbers.join(',')],
+    queryFn: () => window.api.getReviewDecisions({ accessToken, repository, numbers }),
+    staleTime: 1000 * 60 * 10,
+    enabled: numbers.length > 0
+  })
+  return (
+    <div className="mt-4">
+      <div className="mb-2 flex items-center gap-2 text-sm">
+        <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
+          prev
+        </Button>
+        <span className="text-muted-foreground">
+          {pulls.length === 0 ? 0 : start + 1}–{Math.min(start + PAGE_SIZE, pulls.length)} /{' '}
+          {pulls.length}
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={page >= pageCount - 1}
+          onClick={() => setPage(page + 1)}
+        >
+          next
+        </Button>
+      </div>
+      <ul className="divide-y text-sm">
+        {visible.map((pull, i) => {
+          const review = REVIEW_BADGE[reviews?.[numbers[i]] ?? '']
+          return (
+            <li key={pull.id} className="flex items-center gap-1 py-1">
+              <Badge variant={pull.state === 'open' ? 'default' : 'secondary'} className="shrink-0">
+                {pull.state}
+              </Badge>
+              {review && (
+                <Badge variant={review.variant} className="shrink-0">
+                  {review.label}
+                </Badge>
+              )}
+              <a
+                href={pull.html_url}
+                target="_blank"
+                rel="noreferrer"
+                className={cn('min-w-0 truncate hover:underline', {
+                  'text-muted-foreground': pull.state === 'closed'
+                })}
+              >
+                {pull.title}
+              </a>
+              {pull.labels.map((label) => (
+                <Badge
+                  key={label.id}
+                  variant="outline"
+                  className="shrink-0 text-xs font-normal"
+                  style={{ borderColor: `#${label.color}` }}
+                >
+                  {label.name}
+                </Badge>
+              ))}
+              <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground">
+                <GithubUserName user={pull.user} /> &middot;{' '}
+                {dayjs(pull.created_at).format('YYYY-MM-DD HH:mm')}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 export const PullRequestsAllPage = () => {
   const { setting } = useSettingStore((state) => state)
   const [userFilter, setUserFilter] = useState<string | null>(null)
@@ -127,10 +226,14 @@ export const PullRequestsAllPage = () => {
 
   const heatmapData = useMemo(() => aggregateByDate(filteredByRepo), [filteredByRepo])
   // 상세보기의 작성자 목록은 사용자 필터와 상관없이 그 저장소의 모든 작성자를 보여준다
-  const repositoryUsers = useMemo(
-    () =>
-      aggregateUserStats(pullRequests.filter((pr) => pr.base.repo.full_name === repositoryFilter)),
+  const repositoryPulls = useMemo(
+    () => pullRequests.filter((pr) => pr.base.repo.full_name === repositoryFilter),
     [pullRequests, repositoryFilter]
+  )
+  const repositoryUsers = useMemo(() => aggregateUserStats(repositoryPulls), [repositoryPulls])
+  const repositoryUserChart = useMemo(
+    () => toChartData(aggregateContributors(repositoryPulls, 'user')),
+    [repositoryPulls]
   )
   const sortedPullRequests = useMemo(
     () => [...filteredByRepo].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
@@ -227,7 +330,7 @@ export const PullRequestsAllPage = () => {
       <PrContributionChart data={chartData} label="Pull Requests" />
 
       <Sheet open={!!repositoryFilter} onOpenChange={(open) => !open && setRepositoryFilter(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-3xl">
+        <SheetContent className="w-[95vw] overflow-y-auto sm:max-w-none">
           <SheetHeader>
             <SheetTitle className="flex items-center gap-1">
               {repositoryFilter}
@@ -239,12 +342,19 @@ export const PullRequestsAllPage = () => {
             </SheetTitle>
             <SheetDescription>
               {fromDate} ~ {toDate} · PULL Requests: {filteredByRepo.length}
-              {userFilter && ` · @${userFilter}`}
+              {userFilter && (
+                <>
+                  {' · '}
+                  <GithubUserName user={{ id: userIds[userFilter], login: userFilter }} />
+                </>
+              )}
             </SheetDescription>
           </SheetHeader>
-          <div className="my-4">
+          {/* 12개월 히트맵은 창이 좁으면 넘치므로 이 영역만 가로로 스크롤한다 */}
+          <div className="my-4 overflow-x-auto">
             <Cal data={heatmapData} startDate={dateRange.from} endDate={dateRange.to} />
           </div>
+          <PrContributionChart data={repositoryUserChart} label="Pull Requests" />
           <PrUserFilter
             users={repositoryUsers}
             userIds={userIds}
@@ -252,6 +362,15 @@ export const PullRequestsAllPage = () => {
             onSelectUser={setUserFilter}
             onReset={() => setUserFilter(null)}
           />
+          {/* 상세가 열려 있으면 sortedPullRequests 는 이 저장소(+사용자 필터)의 최신순 PR 이다 */}
+          {repositoryFilter && (
+            <PullRequestPages
+              key={`${repositoryFilter}|${userFilter}`}
+              pulls={sortedPullRequests}
+              repository={repositoryFilter}
+              accessToken={setting.accessToken}
+            />
+          )}
         </SheetContent>
       </Sheet>
 

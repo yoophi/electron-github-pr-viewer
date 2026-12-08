@@ -100,6 +100,14 @@ export function registerIpcHandlers(useCases: UseCases): void {
     )
   )
 
+  ipcMain.handle('get-review-decisions', (_, params) =>
+    handleWith(
+      () => useCases.getPullRequests.reviewDecisions(params),
+      'failed to get review decisions',
+      {}
+    )
+  )
+
   ipcMain.handle('get-pull-requests', (_, params) =>
     handleWith(() => useCases.getPullRequests.execute(params), 'failed to get pull requests', [])
   )

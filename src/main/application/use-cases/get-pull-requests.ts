@@ -25,6 +25,15 @@ export class GetPullRequests {
     return this.cache.bodies(ids)
   }
 
+  reviewDecisions({
+    accessToken,
+    repository,
+    numbers
+  }: GetPullRequestsParams & { numbers: number[] }): Promise<Record<number, string | null>> {
+    const [owner, repo] = repository.split('/')
+    return this.githubPort.getReviewDecisions(accessToken, owner, repo, numbers)
+  }
+
   /**
    * 첫 동기화는 생성일 기준 1년치를 받는다.
    * 이후엔 updated 내림차순으로 받아 마지막 동기화 시점보다 오래된 PR 이 나오면 멈춘다 —

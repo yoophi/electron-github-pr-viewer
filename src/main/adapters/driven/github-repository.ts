@@ -59,6 +59,27 @@ export class OctokitGitHubRepository implements GitHubPort {
     }
   }
 
+  // REST 목록에는 리뷰 결정이 없어서, 여러 PR 을 GraphQL 별칭으로 묶어 한 번에 묻는다
+  async getReviewDecisions(
+    accessToken: string,
+    owner: string,
+    repo: string,
+    numbers: number[]
+  ): Promise<Record<number, string | null>> {
+    // 번호는 쿼리 문자열에 들어가므로 정수만 받는다
+    const valid = numbers.filter((n) => Number.isSafeInteger(n) && n > 0)
+    if (valid.length === 0) return {}
+    const octokit = await this.client(accessToken)
+    const fields = valid.map((n) => `pr${n}: pullRequest(number: ${n}) { reviewDecision }`)
+    const data: any = await octokit.graphql(
+      `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(' ')} } }`,
+      { owner, repo }
+    )
+    return Object.fromEntries(
+      valid.map((n) => [n, data.repository[`pr${n}`]?.reviewDecision ?? null])
+    )
+  }
+
   private client(accessToken: string): Promise<Octokit> {
     let client = this.clients.get(accessToken)
     if (!client) {

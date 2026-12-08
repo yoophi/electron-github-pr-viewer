@@ -11,6 +11,8 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
+  # 네이티브 모듈은 asar 밖에 두어야 서명된 채로 로드된다
+  - '**/*.node'
 win:
   executableName: github-pr-viewer
 nsis:

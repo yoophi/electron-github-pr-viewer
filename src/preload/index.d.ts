@@ -12,6 +12,11 @@ declare global {
       getRateLimit: () => Promise<RateLimit>
       getCachedPullRequests: (args: { repository: string }) => Promise<any[]>
       getPullRequestBodies: (args: { ids: number[] }) => Promise<Record<number, string | null>>
+      getReviewDecisions: (args: {
+        accessToken: string
+        repository: string
+        numbers: number[]
+      }) => Promise<Record<number, string | null>>
       /** 바뀐 PR 이 없으면 null */
       getPullRequests: (args: { accessToken: string; repository: string }) => Promise<any[] | null>
       saveFile: (args: {
